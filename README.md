@@ -10,7 +10,7 @@ It's explained in [Sampling the Volume of a Mesh](https://publish.obsidian.md/jo
 
 - `src/shaders.ts`: the voxelization shader, and the one that draws the grid.
 - `src/voxelizer.ts`: buffers, pipelines and passes.
-- `src/mesh.ts`: reads OBJ files, fills holes and places the mesh in the grid.
+- `src/mesh.ts`: reads OBJ files, closes open meshes and places the mesh in the grid.
 - `src/app.ts`: the page.
 - `test/check.py`: compares the grid with a CPU version, in headless Chrome.
 

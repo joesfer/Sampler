@@ -99,7 +99,7 @@ async function start(): Promise<void> {
 		}
 		const number = (value: number) => value.toLocaleString("en-GB");
 		status.textContent = `${number(triangles)} triangles in one drawing pass. ${number(filled)} voxels filled out of ${number(size ** 3)}.`
-			+ (holes > 0 && !fill.checked ? ` The mesh has ${holes === 1 ? "a hole" : `${holes} holes`}, so some rows are wrong.` : "");
+			+ (holes > 0 && !fill.checked ? ` The mesh is open in ${holes === 1 ? "one place" : `${holes} places`}, so some rows are wrong.` : "");
 		counting = false;
 	};
 	const triangleCount = () => Math.round(Number(drawn.value) * mesh.triangles.length / 3);
