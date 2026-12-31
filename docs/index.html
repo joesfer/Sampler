@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Solid voxelization</title>
+	<meta name="claude:search" content="An interactive WebGPU demo that fills a triangle mesh with voxels on the GPU, by drawing the mesh once and flipping bits. Drag to turn the view, change the resolution, cut the object open, watch the triangles arrive one by one, or load your own OBJ file. Also known as a solid voxelizer.">
+	<link rel="icon" href="data:,">
+	<link rel="stylesheet" href="style.css">
+	<script type="module" src="js/app.js"></script>
+</head>
+<body>
+	<form id="tools">
+		<label>Model
+			<select id="model">
+				<option value="bunny">Bunny</option>
+				<option value="spot">Cow</option>
+				<option value="open">Open OBJ file…</option>
+			</select>
+		</label>
+		<label>Voxels per side
+			<select id="resolution">
+				<option>16</option>
+				<option>32</option>
+				<option selected>64</option>
+				<option>128</option>
+				<option>256</option>
+			</select>
+		</label>
+		<label><input type="checkbox" id="turn"> Turn the mesh</label>
+		<label><input type="checkbox" id="fill" checked> Fill its holes</label>
+	</form>
+
+	<canvas id="view" tabindex="0" aria-label="The voxels in 3D. Arrow keys rotate the view."></canvas>
+
+	<form id="sliders">
+		<label>Cut it open <input type="range" id="cutaway" min="0" max="1" step="any" value="0.6"></label>
+		<div>
+			<label>Triangles drawn <input type="range" id="drawn" min="0" max="1" step="any" value="1"></label>
+			<button type="button" id="play">Play</button>
+		</div>
+	</form>
+	<p id="status" role="status">Loading…</p>
+	<input type="file" id="modelFile" accept=".obj" hidden>
+</body>
+</html>
