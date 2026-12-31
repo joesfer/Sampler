@@ -1,3 +1,5 @@
+import { createBuffer } from "./glassMesh.js";
+import { VoxelSet } from "./gridSampler.js";
 import { drawShader, voxelizeShader } from "./shaders.js";
 const maxSize = 256;
 /** Voxelizes a mesh on the GPU and draws the resulting grid. */
@@ -5,6 +7,7 @@ export class Voxelizer {
     voxelizePipeline;
     drawPipeline;
     rows;
+    halfInRows;
     gridUniforms;
     viewUniforms;
     voxelizeBindings;
@@ -13,13 +16,11 @@ export class Voxelizer {
     vertices;
     indices;
     size = 0;
+    showHalfIn = false;
     device;
-    context;
-    constructor(device, canvas) {
+    constructor(stage) {
+        const { device } = stage;
         this.device = device;
-        this.context = canvas.getContext("webgpu");
-        const format = navigator.gpu.getPreferredCanvasFormat();
-        this.context.configure({ device, format });
         const voxelizeModule = device.createShaderModule({ code: voxelizeShader });
         this.voxelizePipeline = device.createRenderPipeline({
             layout: "auto",
@@ -36,32 +37,26 @@ export class Voxelizer {
         this.drawPipeline = device.createRenderPipeline({
             layout: "auto",
             vertex: { module: drawModule },
-            fragment: { module: drawModule, targets: [{ format }] },
+            fragment: { module: drawModule, targets: [{ format: stage.format }] },
+            depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
         });
-        this.rows = device.createBuffer({
-            size: maxSize ** 3 / 8,
-            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
-        });
-        const uniform = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST;
-        this.gridUniforms = device.createBuffer({ size: 80, usage: uniform });
-        this.viewUniforms = device.createBuffer({ size: 64, usage: uniform });
-        const bind = (pipeline, uniforms) => device.createBindGroup({
+        const buffer = (size, usage) => device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST });
+        this.rows = buffer(maxSize ** 3 / 8, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
+        this.halfInRows = buffer(maxSize ** 3 / 8, GPUBufferUsage.STORAGE);
+        this.gridUniforms = buffer(80, GPUBufferUsage.UNIFORM);
+        this.viewUniforms = buffer(16, GPUBufferUsage.UNIFORM);
+        const bind = (pipeline, buffers) => device.createBindGroup({
             layout: pipeline.getBindGroupLayout(0),
-            entries: [{ binding: 0, resource: { buffer: uniforms } }, { binding: 1, resource: { buffer: this.rows } }],
+            entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
         });
-        this.voxelizeBindings = bind(this.voxelizePipeline, this.gridUniforms);
-        this.drawBindings = bind(this.drawPipeline, this.viewUniforms);
+        this.voxelizeBindings = bind(this.voxelizePipeline, [this.gridUniforms, this.rows]);
+        this.drawBindings = bind(this.drawPipeline, [stage.camera, this.viewUniforms, this.rows, this.halfInRows]);
     }
     setMesh(mesh) {
-        const upload = (data, usage) => {
-            const buffer = this.device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
-            this.device.queue.writeBuffer(buffer, 0, data);
-            return buffer;
-        };
         this.vertices?.destroy();
         this.indices?.destroy();
-        this.vertices = upload(mesh.positions, GPUBufferUsage.VERTEX);
-        this.indices = upload(mesh.triangles, GPUBufferUsage.INDEX);
+        this.vertices = createBuffer(this.device, mesh.positions, GPUBufferUsage.VERTEX);
+        this.indices = createBuffer(this.device, mesh.triangles, GPUBufferUsage.INDEX);
     }
     get wordsPerRow() {
         return Math.ceil(this.size / 32);
@@ -92,32 +87,24 @@ export class Voxelizer {
         pass.end();
         this.device.queue.submit([encoder.finish()]);
     }
+    /** Chooses which voxels are drawn as half-in, or none. */
+    setHalfIn(halfIn) {
+        this.showHalfIn = halfIn !== undefined;
+        if (halfIn)
+            this.device.queue.writeBuffer(this.halfInRows, 0, halfIn.words);
+    }
     /** Draws the grid, leaving out the voxels from `cut` onwards along x. */
-    draw(camera, cut, target = this.context.getCurrentTexture()) {
-        const { width, height } = target;
-        const [sy, cy, sp, cp] = [Math.sin(camera.yaw), Math.cos(camera.yaw), Math.sin(camera.pitch), Math.cos(camera.pitch)];
-        const half = 0.62;
-        const halfHeight = half * Math.max(1, height / width);
-        const data = new ArrayBuffer(64);
-        new Float32Array(data).set([
-            cy, 0, -sy, halfHeight * width / height,
-            -sy * sp, cp, -cy * sp, halfHeight,
-            -sy * cp, -sp, -cy * cp, 2 * halfHeight / (3.2 * height),
-        ]);
-        new Uint32Array(data, 48).set([this.size, this.wordsPerRow, cut]);
-        this.device.queue.writeBuffer(this.viewUniforms, 0, data);
-        const encoder = this.device.createCommandEncoder();
-        const pass = encoder.beginRenderPass({
-            colorAttachments: [{ view: target.createView(), loadOp: "clear", storeOp: "store" }],
-        });
+    draw(pass, cut) {
+        if (cut === 0)
+            return;
+        this.device.queue.writeBuffer(this.viewUniforms, 0, new Uint32Array([this.size, this.wordsPerRow, cut, Number(this.showHalfIn)]));
         pass.setPipeline(this.drawPipeline);
         pass.setBindGroup(0, this.drawBindings);
         pass.draw(3);
-        pass.end();
-        this.device.queue.submit([encoder.finish()]);
     }
-    /** Copies the grid back from the GPU: one bit per voxel, going up, for each pixel from the top left. */
-    async readRows() {
+    /** Copies the grid back from the GPU: one bit per voxel. */
+    async read() {
+        const { size } = this;
         const bytes = this.size ** 2 * this.wordsPerRow * 4;
         const copy = this.device.createBuffer({ size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
         const encoder = this.device.createCommandEncoder();
@@ -127,6 +114,6 @@ export class Voxelizer {
         const rows = new Uint32Array(copy.getMappedRange().slice(0));
         copy.destroy();
         // The last word of each row has unused bits if the grid is smaller than 32.
-        return this.size < 32 ? rows.map(word => word & (2 ** this.size - 1)) : rows;
+        return new VoxelSet(size, size < 32 ? rows.map(word => word & (2 ** size - 1)) : rows);
     }
 }

@@ -75,17 +75,21 @@ export function fillHoles(mesh) {
     }
     return { mesh: { positions: new Float32Array(positions), triangles: new Uint32Array(triangles) }, holes: holes.size };
 }
-/**
- * Column-major matrix that turns the mesh about its vertical axis and fits it in the unit cube at any angle.
- * It swaps y and z, so that the rows of voxels, which follow z, go up through the mesh.
- */
-export function fitInUnitCube(mesh, angle) {
+export function boundingBox(mesh) {
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
     mesh.positions.forEach((value, i) => {
         low[i % 3] = Math.min(low[i % 3], value);
         high[i % 3] = Math.max(high[i % 3], value);
     });
+    return { low, high };
+}
+/**
+ * Column-major matrix that turns the mesh about its vertical axis and fits it in the unit cube at any angle.
+ * It swaps y and z, so that the rows of voxels, which follow z, go up through the mesh.
+ */
+export function fitInUnitCube(mesh, angle) {
+    const { low, high } = boundingBox(mesh);
     const [x, y, z] = low.map((value, axis) => (value + high[axis]) / 2);
     let radius = 0;
     for (let i = 0; i < mesh.positions.length; i += 3) {
@@ -100,4 +104,16 @@ export function fitInUnitCube(mesh, angle) {
         s, c, 0, 0,
         0.5 - c * x - s * z, 0.5 + s * x - c * z, 0.5 - scale * y, 1,
     ]);
+}
+/** The same mesh in the unit cube, with y going up. */
+export function placeInUnitCube(mesh, angle) {
+    const m = fitInUnitCube(mesh, angle);
+    const positions = new Float32Array(mesh.positions.length);
+    for (let i = 0; i < positions.length; i += 3) {
+        const [x, y, z] = mesh.positions.subarray(i, i + 3);
+        positions[i] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        positions[i + 1] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        positions[i + 2] = m[1] * x + m[5] * y + m[9] * z + m[13];
+    }
+    return { positions, triangles: mesh.triangles };
 }

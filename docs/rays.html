@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Sampling a volume with rays</title>
+	<link rel="icon" href="data:,">
+	<link rel="stylesheet" href="style.css">
+	<script type="module" src="js/raysApp.js"></script>
+</head>
+<body>
+	<form id="tools">
+		<label>Model
+			<select id="model">
+				<option value="bunny">Bunny</option>
+				<option value="spot">Cow</option>
+				<option value="open">Open OBJ file…</option>
+			</select>
+		</label>
+		<label><input type="checkbox" id="turn"> Turn</label>
+		<label><input type="checkbox" id="mesh" checked> Surface</label>
+		<label><input type="checkbox" id="outside" checked> Rays outside</label>
+	</form>
+
+	<canvas id="view" tabindex="0" aria-label="The rays going through the mesh in 3D. Arrow keys rotate the view."></canvas>
+
+	<form id="sliders">
+		<label>Rays <input type="range" id="rays" min="0" max="3.4" step="any" value="2.18"></label>
+		<label>Points <input type="range" id="points" min="1" max="4.2" step="any" value="2.8"></label>
+		<div>
+			<label>Distance travelled <input type="range" id="travelled" min="0" max="1" step="any" value="1"></label>
+			<button type="button" id="play">Play</button>
+		</div>
+	</form>
+	<p id="status" role="status">Loading…</p>
+	<input type="file" id="modelFile" accept=".obj" hidden>
+</body>
+</html>

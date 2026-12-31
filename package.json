@@ -5,6 +5,7 @@
 	"license": "MIT",
 	"scripts": {
 		"build": "tsc",
+		"test": "node --test test/*.test.ts",
 		"start": "python3 -m http.server 8000 --directory docs"
 	},
 	"devDependencies": {

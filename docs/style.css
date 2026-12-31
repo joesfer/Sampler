@@ -36,9 +36,16 @@ p[role="status"] { margin: 6px 0; min-height: 1.4em; color: var(--muted); font-v
 
 output { text-align: right; font-variant-numeric: tabular-nums; }
 #sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px 24px; }
-#sliders label { display: grid; grid-template-columns: 8em minmax(0, 1fr); }
+#sliders label { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); }
 #sliders div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
 #sliders input { width: 100%; min-height: 32px; }
 #play { min-width: 5em; }
+.steps { gap: 0; }
+.steps label { border: 1px solid var(--line); padding: 5px 12px; cursor: pointer; }
+.steps label:first-of-type { border-radius: 4px 0 0 4px; }
+.steps label:last-of-type { border-radius: 0 4px 4px 0; margin-left: -1px; }
+.steps label:has(:checked) { background: var(--accent); color: var(--on-accent); }
+.steps label:has(:focus-visible) { outline: 2px solid var(--muted); outline-offset: 2px; }
+.steps input { position: absolute; opacity: 0; pointer-events: none; }
 .failed form { opacity: 0.4; pointer-events: none; }
 .credit { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
